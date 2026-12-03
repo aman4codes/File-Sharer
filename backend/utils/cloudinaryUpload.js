@@ -5,7 +5,7 @@ const uploadCloudinary = (buffer) => {
         const stream = cloudinary.uploader.upload_stream(
             {
                 folder: "my-app",
-                resource_type: "image"
+                resource_type: "auto"
             },
             (error, result) => {
                 if (error) {
