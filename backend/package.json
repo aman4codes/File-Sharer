@@ -20,6 +20,7 @@
     "express": "^5.2.1",
     "mongoose": "^9.10.3",
     "multer": "^2.5.0",
-    "prisma": "^8.0.0-rc.19"
+    "prisma": "^8.0.0-rc.19",
+    "socket.io": "^4.8.4"
   }
 }

@@ -1,0 +1,141 @@
+import { randomInt } from "crypto"
+
+const sessions = new Map();
+
+const generatePin = () => {
+    let pin;
+
+    do {
+        pin = String(randomInt(100000, 1000000));
+    } while (sessions.has(pin));
+
+    return pin;
+}
+
+export const registerSignaling = (io) => {
+
+
+    io.on("connection", (socket) => {
+        console.log("Socket connected", socket.id);
+
+        // 1. Sender creates a room
+        socket.on("create-room", (callback) => {
+            const pin = generatePin();
+
+            const session = {
+                pin,
+                senderId: socket.id,
+                receiverId: null,
+                expiresAt: Date.now() + 10 * 60 * 1000
+            };
+
+            sessions.set(pin, session);
+
+            socket.data.role = "sender";
+            socket.data.pin = pin;
+
+            socket.join(pin);
+
+            callback({
+                success: true, pin
+            });
+
+            console.log("Room created : ", pin);
+        });
+
+        // 2. Receiver joins using PIN
+        socket.on("join-room", (pin, callback) => {
+
+            const session = sessions.get(pin);
+
+            if (!session || session.expiresAt < Date.now()) {
+                sessions.delete(pin);
+
+                return callback({
+                    success: false,
+                    message: "Invalid or expired PIN"
+                });
+            }
+
+            if (session.receiverId) {
+                return callback({
+                    success: false,
+                    message: "Room is already Occupied"
+                });
+            }
+
+            session.receiverId = socket.id;
+
+            socket.data.role = "receiver";
+            socket.data.pin = pin;
+
+            socket.join(pin);
+
+            callback({
+                success: true,
+                message: "Joined Successfully"
+            });
+
+            //notify sender
+            io.to(session.senderId).emit("receiver-joined");
+
+            console.log("Receiver Joined", pin);
+        });
+
+        // 3. Exchange WebRTC signaling information
+        const relayToPeer = (event, data) => {
+
+            const pin = socket.data.pin;
+            const session = sessions.get(pin);
+
+            if (!session || session.expiresAt < Date.now()) return;
+
+            const isSender = session.senderId === socket.id;
+            const isReceiver = session.receiverId === socket.id;
+
+            if (!isSender && !isReceiver) return;
+
+            const peerId = isSender ? session.receiverId : session.senderId;
+
+            if (peerId) {
+                io.to(peerId).emit(event, data);
+            }
+        };
+
+        socket.on("offer", (data) => {
+            relayToPeer("offer", data);
+        })
+
+        socket.on("answer", (data) => {
+            relayToPeer("answer", data);
+        });
+
+        socket.on("ice-candidate", (data) => {
+            relayToPeer("ice-candidate", data);
+        });
+
+        // 4. Disconnect handling
+        socket.on("disconnect", () => {
+
+            const pin = socket.data.pin;
+            const session = sessions.get(pin);
+
+            if (!session) return;
+
+            if (session.senderId === socket.id) {
+
+                sessions.delete(pin);
+
+                io.to(pin).emit("peer-disconnected");
+
+            } else if (session.receiverId === socket.id) {
+
+                session.receiverId = null;
+
+                io.to(session.senderId).emit("peer-disconnected");
+            }
+
+            console.log("Socket disconnected:", socket.id);
+        });
+    });
+};
