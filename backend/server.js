@@ -1,4 +1,5 @@
 import express from "express";
+import cors from "cors";
 import "dotenv/config";
 import connectDB from "./config/db.js"
 import imageRoutes from "./routes/image.routes.js";
@@ -9,6 +10,9 @@ import { registerSignaling } from "./socket/signaling.js";
 
 const app = express();
 
+app.use(cors({
+    origin: process.env.CLIENT_URL
+}));
 app.use(express.json());
 
 connectDB();
