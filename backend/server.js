@@ -10,8 +10,12 @@ import { registerSignaling } from "./socket/signaling.js";
 
 const app = express();
 
+const CLIENT_URL = process.env.CLIENT_URL?.replace(/\/+$/, "");
+
 app.use(cors({
-    origin: process.env.CLIENT_URL
+    origin: CLIENT_URL,
+    credentials: true,
+    methods: ["GET", "POST"]
 }));
 app.use(express.json());
 
@@ -21,7 +25,8 @@ const server = createServer(app);
 
 const io = new Server(server, {
     cors: {
-        origin: process.env.CLIENT_URL,
+        origin: CLIENT_URL,
+        credentials: true,
         methods: ["GET", "POST"]
     }
 });
