@@ -1,4 +1,4 @@
-﻿import { useEffect, useEffectEvent, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 import socket from "../src/socket/socket.js";
 
 const CHUNK_SIZE = 16 * 1024;
@@ -57,6 +57,7 @@ function FilePicker({ id, file, dragging, onDrag, kind, onFile }) {
 
 function FileSharing() {
     const [mode, setMode] = useState("direct");
+    const [navigation, setNavigation] = useState("home");
     const [pin, setPin] = useState("");
     const [inputPin, setInputPin] = useState("");
     const [status, setStatus] = useState("Ready");
@@ -432,6 +433,13 @@ function FileSharing() {
         setCloudStatus(file ? "Ready to upload" : "");
     };
 
+    const navigate = (destination) => {
+        setNavigation(destination);
+        if (destination !== "home") setMode(destination);
+        document.getElementById(destination === "home" ? "overview" : "transfer-tools")
+            ?.scrollIntoView({ behavior: "smooth", block: "start" });
+    };
+
 
     return (
         <main className="app-shell">
@@ -440,53 +448,48 @@ function FileSharing() {
                     <span className="brand-mark"><Icon name="bolt" size={23} /></span>
                     <span>DropLink<span className="brand-period">.</span></span>
                 </div>
-                <div className="header-label"><span className="live-dot" /> File workspace</div>
+                <nav className="main-nav" aria-label="Main navigation">
+                    {[["home", "Home"], ["direct", "Direct"], ["cloud", "Cloud PIN"]].map(([key, label]) => (
+                        <button key={key} className={navigation === key ? "current" : ""}
+                            aria-current={navigation === key ? "page" : undefined}
+                            onClick={() => navigate(key)}>{label}</button>
+                    ))}
+                </nav>
+                <button className="header-action" onClick={() => navigate("direct")}>
+                    Start sharing <span><Icon name="arrow" size={17} /></span>
+                </button>
             </header>
 
             <div className="workspace">
-                <section className="hero">
+                <aside className="side-nav" aria-label="Workspace navigation">
+                    {[["home", "Home", "bolt"], ["direct", "Direct transfer", "link"], ["cloud", "Cloud PIN", "cloud"]].map(([key, label, icon]) => (
+                        <button key={key} className={navigation === key ? "current" : ""}
+                            aria-label={label} title={label} onClick={() => navigate(key)}>
+                            <Icon name={icon} size={20} />
+                        </button>
+                    ))}
+                    <span className="rail-line" />
+                    <span className="rail-word">DROPLINK</span>
+                </aside>
+                <section className="hero" id="overview">
                     <div className="hero-content">
-                        <div className="eyebrow"><span /> FILE SHARING</div>
-                        <h1>Share files with <em>ease.</em></h1>
-                        <p>Move files between devices or share an image with a simple PIN.</p>
-                    </div>
-                    <div className="hero-art" aria-hidden="true">
-                        <svg viewBox="0 0 320 190" fill="none">
-                            <defs>
-                                <linearGradient id="art-card" x1="0" y1="0" x2="1" y2="1">
-                                    <stop stopColor="#ffffff" /><stop offset="1" stopColor="#e8e2ff" />
-                                </linearGradient>
-                            </defs>
-                            <ellipse cx="163" cy="100" rx="142" ry="63" transform="rotate(-17 163 100)" stroke="#a99cf0" strokeDasharray="4 6" />
-                            <g transform="translate(48 49) rotate(-13 45 49)">
-                                <rect x="3" y="6" width="85" height="98" rx="15" fill="#30205e" fillOpacity=".22" />
-                                <rect width="85" height="98" rx="15" fill="url(#art-card)" />
-                                <path d="M27 22h20l13 13v35H27z" fill="#c9bcff" />
-                                <path d="M47 22v14h13" stroke="#7960dc" strokeWidth="3" strokeLinejoin="round" />
-                                <path d="M34 49h19M34 57h14" stroke="#7960dc" strokeWidth="3" strokeLinecap="round" />
-                            </g>
-                            <g transform="translate(188 46) rotate(12 42 48)">
-                                <rect x="3" y="6" width="82" height="94" rx="15" fill="#30205e" fillOpacity=".22" />
-                                <rect width="82" height="94" rx="15" fill="#aa96ff" />
-                                <rect x="13" y="21" width="56" height="47" rx="8" fill="#e8e0ff" />
-                                <circle cx="53" cy="34" r="6" fill="#8c73ee" />
-                                <path d="m17 61 15-17 12 12 8-9 13 14" fill="#a48cf5" />
-                            </g>
-                            <circle cx="159" cy="102" r="22" fill="#f2edff" />
-                            <path d="M150 102h17m-7-7 7 7-7 7" stroke="#674bd1" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
-                            <path d="M124 22v12m-6-6h12M284 130v10m-5-5h10" stroke="#d2c6ff" strokeWidth="2" strokeLinecap="round" />
-                        </svg>
+                        <div className="eyebrow">FILE SHARING <span /> WORKSPACE</div>
+                        <h1>Share files <br />between <em>devices.</em></h1>
+                        <p>Send files directly or share images with a simple PIN.</p>
+                        <button className="hero-action" onClick={() => navigate("direct")}>
+                            Explore transfers <Icon name="arrow" size={17} />
+                        </button>
                     </div>
                 </section>
 
-                <div className="section-heading">
+                <div className="section-heading" id="transfer-tools">
                     <div><div className="section-kicker">TRANSFER TOOLS</div><h2>Choose a transfer method</h2></div>
                 </div>
                 <div className="mode-switch" aria-label="Transfer method">
-                    <button className={mode === "direct" ? "active" : ""} aria-pressed={mode === "direct"} onClick={() => setMode("direct")}>
+                    <button className={mode === "direct" ? "active" : ""} aria-pressed={mode === "direct"} onClick={() => { setMode("direct"); setNavigation("direct"); }}>
                         <Icon name="link" size={19} /> Direct transfer
                     </button>
-                    <button className={mode === "cloud" ? "active" : ""} aria-pressed={mode === "cloud"} onClick={() => setMode("cloud")}>
+                    <button className={mode === "cloud" ? "active" : ""} aria-pressed={mode === "cloud"} onClick={() => { setMode("cloud"); setNavigation("cloud"); }}>
                         <Icon name="cloud" size={19} /> Cloud PIN
                     </button>
                 </div>
