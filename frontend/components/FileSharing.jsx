@@ -2,7 +2,7 @@
 import socket from "../src/socket/socket.js";
 
 const CHUNK_SIZE = 16 * 1024;
-const SERVER_URL = import.meta.env.VITE_SERVER_URL || "http://localhost:5000";
+const SERVER_URL = (import.meta.env.VITE_SERVER_URL || "http://localhost:5000").replace(/\/+$/, "");
 
 const Icon = ({ name, size = 20 }) => {
     const paths = {
