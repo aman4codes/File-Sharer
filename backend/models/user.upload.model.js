@@ -17,6 +17,7 @@ const userUploadSchema = new mongoose.Schema({
     publicId: String,
     fileSize: Number,
     fileType: String,
+    expiresAt: { type: Date, index: true },
     uploadedAt: {
         type: Date,
         default: Date.now

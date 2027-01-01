@@ -71,6 +71,7 @@ function FileSharing() {
     const [cloudStatus, setCloudStatus] = useState("");
     const [cloudUrl, setCloudUrl] = useState("");
     const [cloudBusy, setCloudBusy] = useState(false);
+    const [durationMinutes, setDurationMinutes] = useState(10);
     const [copied, setCopied] = useState(false);
     const [connectionState, setConnectionState] = useState("new");
     const [roomActive, setRoomActive] = useState(false);
@@ -248,6 +249,16 @@ function FileSharing() {
             setConnectionState("new");
             setStatus("Peer disconnected");
         };
+        const onRoomExpired = () => {
+            resetEvent();
+            socket.disconnect();
+            setPin("");
+            setRoomActive(false);
+            setConnectionState("new");
+            setSendProgress(0);
+            setReceiveProgress(0);
+            setStatus("Room expired after 10 minutes");
+        };
         socket.on("connect", onConnect);
         socket.on("disconnect", onDisconnect);
         socket.on("receiver-joined", onReceiverJoined);
@@ -255,6 +266,7 @@ function FileSharing() {
         socket.on("answer", onAnswer);
         socket.on("ice-candidate", onIceCandidate);
         socket.on("peer-disconnected", onPeerDisconnected);
+        socket.on("room-expired", onRoomExpired);
         return () => {
             socket.off("connect", onConnect);
             socket.off("disconnect", onDisconnect);
@@ -263,6 +275,7 @@ function FileSharing() {
             socket.off("answer", onAnswer);
             socket.off("ice-candidate", onIceCandidate);
             socket.off("peer-disconnected", onPeerDisconnected);
+            socket.off("room-expired", onRoomExpired);
             peerRef.current?.close();
         };
     }, []);
@@ -380,6 +393,7 @@ function FileSharing() {
         setCloudStatus("Uploading...");
         const formData = new FormData();
         formData.append("image", cloudFile);
+        formData.append("durationMinutes", String(durationMinutes));
         try {
             const response = await fetch(`${SERVER_URL}/api/images/upload`, { method: "POST", body: formData });
             const data = await response.json();
@@ -538,6 +552,13 @@ function FileSharing() {
                                 <div><h2>Upload an image</h2><p>Get a PIN to share your image.</p></div>
                             </div>
                             <FilePicker id="cloud-file" file={cloudFile} dragging={dragging === "cloud"} onDrag={setDragging} kind="cloud" onFile={chooseCloudFile} />
+                            <label className="field-label duration-label" htmlFor="cloud-duration">Link expires after</label>
+                            <select id="cloud-duration" className="duration-select" value={durationMinutes}
+                                disabled={cloudBusy} onChange={(event) => setDurationMinutes(Number(event.target.value))}>
+                                <option value={10}>10 minutes</option>
+                                <option value={30}>30 minutes</option>
+                                <option value={1440}>1 day</option>
+                            </select>
                             <button className="primary-btn" onClick={uploadCloudImage} disabled={!cloudFile || cloudBusy}>
                                 {cloudBusy ? "Working…" : "Upload image"} <Icon name="upload" size={18} />
                             </button>

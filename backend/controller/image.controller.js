@@ -11,6 +11,11 @@ export const uploadImage = async (req, res) => {
             });
         }
 
+        const durationMinutes = Number(req.body.durationMinutes ?? 10);
+        if (![10, 30, 1440].includes(durationMinutes)) {
+            return res.status(400).json({ success: false, message: "Choose 10 minutes, 30 minutes, or 1 day" });
+        }
+
         const result = await uploadCloudinary(req.file.buffer);
         const pin = await generatePIN();
 
@@ -20,13 +25,15 @@ export const uploadImage = async (req, res) => {
             pin: pin,
             publicId: result.public_id,
             fileSize: req.file.size,
-            fileType: req.file.mimetype
+            fileType: req.file.mimetype,
+            expiresAt: new Date(Date.now() + durationMinutes * 60 * 1000)
         });
 
         return res.status(201).json({
             success: true,
             message: "Image uploaded successfully",
             pin: newUpload.pin,
+            expiresAt: newUpload.expiresAt,
             image: {
                 public_id: result.public_id,
                 asset_id: result.asset_id,
@@ -58,6 +65,11 @@ export const downloadImage = async (req, res) => {
                 success: false,
                 message: "Invalid PIN"
             });
+        }
+
+        const expiresAt = file.expiresAt?.getTime() ?? (file.uploadedAt.getTime() + 24 * 60 * 60 * 1000);
+        if (expiresAt <= Date.now()) {
+            return res.status(410).json({ success: false, message: "This image has expired" });
         }
 
         return res.status(200).json({

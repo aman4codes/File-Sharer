@@ -308,3 +308,10 @@ button:focus-visible, input:focus-visible, a:focus-visible, .dropzone:focus-with
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
 }
+
+.duration-label { margin-top: 14px; }
+.duration-select {
+  width: 100%; min-height: 44px; padding: 0 12px; border: 1px solid #cdbda6;
+  border-radius: 12px; background: #f5eee2; color: #443829; font: inherit;
+}
+.duration-select:focus-visible { outline: 3px solid #896744; outline-offset: 3px; }

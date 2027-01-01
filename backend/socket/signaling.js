@@ -30,6 +30,13 @@ export const registerSignaling = (io) => {
             };
 
             sessions.set(pin, session);
+            session.expiryTimer = setTimeout(() => {
+                if (sessions.get(pin) !== session) return;
+                sessions.delete(pin);
+                io.to(pin).emit("room-expired");
+                io.in(pin).socketsLeave(pin);
+            }, 10 * 60 * 1000);
+            session.expiryTimer.unref();
 
             socket.data.role = "sender";
             socket.data.pin = pin;
@@ -37,7 +44,7 @@ export const registerSignaling = (io) => {
             socket.join(pin);
 
             callback({
-                success: true, pin
+                success: true, pin, expiresAt: session.expiresAt
             });
 
             console.log("Room created : ", pin);
@@ -123,6 +130,7 @@ export const registerSignaling = (io) => {
             if (!session) return;
 
             if (session.senderId === socket.id) {
+                clearTimeout(session.expiryTimer);
 
                 sessions.delete(pin);
 

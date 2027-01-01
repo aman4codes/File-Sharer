@@ -7,6 +7,7 @@ import { createServer } from "http";
 import { Server } from "socket.io";
 
 import { registerSignaling } from "./socket/signaling.js";
+import { startImageExpiryCleanup } from "./utils/imageExpiryCleanup.js";
 
 const app = express();
 
@@ -19,7 +20,8 @@ app.use(cors({
 }));
 app.use(express.json());
 
-connectDB();
+await connectDB();
+startImageExpiryCleanup();
 
 const server = createServer(app);
 
