@@ -448,16 +448,6 @@ function FileSharing() {
                     <span className="brand-mark"><Icon name="bolt" size={23} /></span>
                     <span>DropLink<span className="brand-period">.</span></span>
                 </div>
-                <nav className="main-nav" aria-label="Main navigation">
-                    {[["home", "Home"], ["direct", "Direct"], ["cloud", "Cloud PIN"]].map(([key, label]) => (
-                        <button key={key} className={navigation === key ? "current" : ""}
-                            aria-current={navigation === key ? "page" : undefined}
-                            onClick={() => navigate(key)}>{label}</button>
-                    ))}
-                </nav>
-                <button className="header-action" onClick={() => navigate("direct")}>
-                    Start sharing <span><Icon name="arrow" size={17} /></span>
-                </button>
             </header>
 
             <div className="workspace">
