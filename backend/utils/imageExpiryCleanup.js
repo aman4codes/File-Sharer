@@ -18,7 +18,7 @@ async function removeExpiredImages() {
         for (const file of expired) {
             try {
                 if (file.publicId) {
-                    const result = await cloudinary.uploader.destroy(file.publicId, { resource_type: "image" });
+                    const result = await cloudinary.uploader.destroy(file.publicId, { resource_type: file.resourceType || "image" });
                     if (!["ok", "not found"].includes(result.result)) continue;
                 }
                 await userUpload.deleteOne({ _id: file._id });

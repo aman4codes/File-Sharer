@@ -315,3 +315,13 @@ button:focus-visible, input:focus-visible, a:focus-visible, .dropzone:focus-with
   border-radius: 12px; background: #f5eee2; color: #443829; font: inherit;
 }
 .duration-select:focus-visible { outline: 3px solid #896744; outline-offset: 3px; }
+
+.backup-note { margin: 10px 0 0; color: #6b5e4e; font-size: 12px; line-height: 1.45; }
+.backup-card {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+  gap: 12px; margin-top: 18px; padding: 16px 20px; border: 1px solid #d9cbb6;
+  border-radius: 16px; background: #faf5eb;
+}
+.backup-card p { margin: 4px 0 0; color: #655643; font-size: 13px; }
+.backup-card .hero-action { margin: 0; padding: 10px 15px; }
+.backup-card .view-image { margin: 0; padding: 0 14px; }

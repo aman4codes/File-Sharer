@@ -33,7 +33,7 @@ const formatBytes = (bytes) => {
 };
 
 
-function FilePicker({ id, file, dragging, onDrag, kind, onFile }) {
+function FilePicker({ id, file, dragging, onDrag, kind, onFile, disabled = false }) {
     return (
         <label htmlFor={id} className={["dropzone", file && "has-file", dragging && "dragging"].filter(Boolean).join(" ")}
             onDragOver={(event) => { event.preventDefault(); onDrag(kind); }}
@@ -41,9 +41,9 @@ function FilePicker({ id, file, dragging, onDrag, kind, onFile }) {
             onDrop={(event) => {
                 event.preventDefault();
                 onDrag("");
-                if (event.dataTransfer.files[0]) onFile(event.dataTransfer.files[0]);
+                if (!disabled && event.dataTransfer.files[0]) onFile(event.dataTransfer.files[0]);
             }}>
-            <input id={id} type="file" accept={kind === "cloud" ? "image/*" : undefined}
+            <input id={id} type="file" disabled={disabled} accept={kind === "cloud" ? "image/*" : undefined}
                 onChange={(event) => {
                     if (event.target.files[0]) onFile(event.target.files[0]);
                     event.target.value = "";
@@ -59,6 +59,8 @@ function FileSharing() {
     const [mode, setMode] = useState("direct");
     const [navigation, setNavigation] = useState("home");
     const [pin, setPin] = useState("");
+    const [backupPin, setBackupPin] = useState("");
+    const [backupUrl, setBackupUrl] = useState("");
     const [inputPin, setInputPin] = useState("");
     const [status, setStatus] = useState("Ready");
     const [selectedFile, setSelectedFile] = useState(null);
@@ -87,6 +89,16 @@ function FileSharing() {
     const receiveMetaRef = useRef(null);
     const receiveBytesRef = useRef(0);
     const [role, setRole] = useState(null);
+
+    useEffect(() => {
+        if (!backupPin || !/failed|disconnected|interrupted|closed/i.test(status)) return;
+        const controller = new AbortController();
+        fetch(`${SERVER_URL}/api/images/download/${backupPin}`, { signal: controller.signal })
+            .then((response) => response.ok ? response.json() : null)
+            .then((data) => { if (data?.success) setBackupUrl(data.url); })
+            .catch(() => {});
+        return () => controller.abort();
+    }, [backupPin, status]);
 
     const configuration = {
         iceServers: [{ urls: "stun:stun.l.google.com:19302" }]
@@ -280,7 +292,7 @@ function FileSharing() {
         };
     }, []);
 
-    const createRoom = () => {
+    const createRoom = async () => {
         if (!selectedFileRef.current) {
             setStatus("Select a file before creating a room");
             return;
@@ -289,10 +301,30 @@ function FileSharing() {
             setStatus("A connection is already active");
             return;
         }
-        if (!socket.connected) socket.connect();
+        if (selectedFileRef.current.size > 20 * 1024 * 1024) {
+            setStatus("Cloud backup supports files up to 20 MB");
+            return;
+        }
         setRoomBusy(true);
         setRole("sender");
-        socket.timeout(5000).emit("create-room", (error, response) => {
+        let preparedPin;
+        try {
+            setStatus("Preparing cloud backup…");
+            const form = new FormData();
+            form.append("file", selectedFileRef.current);
+            const response = await fetch(`${SERVER_URL}/api/backups`, { method: "POST", body: form });
+            const data = await response.json();
+            if (!response.ok || !data.success) throw new Error(data.message || "Backup failed");
+            preparedPin = data.pin;
+            setBackupPin(preparedPin);
+            setBackupUrl("");
+        } catch (error) {
+            setRoomBusy(false);
+            setStatus(error.message || "Could not prepare cloud backup");
+            return;
+        }
+        if (!socket.connected) socket.connect();
+        socket.timeout(5000).emit("create-room", preparedPin, (error, response) => {
             setRoomBusy(false);
             if (error) return setStatus("Server timeout");
             if (!response?.success) return setStatus(response?.message || "Could not connect");
@@ -318,6 +350,8 @@ function FileSharing() {
             setRoomBusy(false);
             if (error) return setStatus("Server timeout");
             if (!response?.success) return setStatus(response?.message || "Could not connect");
+            setBackupPin(response.backupPin || "");
+            setBackupUrl("");
             setRoomActive(true);
             setStatus("Joined — waiting for sender");
         });
@@ -384,6 +418,17 @@ function FileSharing() {
         }
     };
 
+    const openBackup = async () => {
+        try {
+            const response = await fetch(`${SERVER_URL}/api/images/download/${backupPin}`);
+            const data = await response.json();
+            if (!response.ok || !data.success) throw new Error(data.message || "Backup unavailable");
+            setBackupUrl(data.url);
+        } catch (error) {
+            setStatus(error.message || "Backup unavailable");
+        }
+    };
+
     const uploadCloudImage = async () => {
         if (!cloudFile) {
             setCloudStatus("Choose an image first");
@@ -429,6 +474,9 @@ function FileSharing() {
     };
 
     const chooseFile = (file) => {
+        if (roomActive || roomBusy) return;
+        setBackupPin("");
+        setBackupUrl("");
         selectedFileRef.current = file || null;
         setSelectedFile(file || null);
         setSendProgress(0);
@@ -505,9 +553,10 @@ function FileSharing() {
                                 <span className="panel-icon"><Icon name="upload" size={23} /></span>
                                 <div><h2>Send a file</h2><p>Create a room and share your PIN.</p></div>
                             </div>
-                            <FilePicker id="direct-file" file={selectedFile} dragging={dragging === "direct"} onDrag={setDragging} kind="direct" onFile={chooseFile} />
+                            <FilePicker id="direct-file" file={selectedFile} dragging={dragging === "direct"} onDrag={setDragging} kind="direct" onFile={chooseFile} disabled={roomActive || roomBusy} />
+                            <p className="backup-note">A temporary cloud copy is prepared before sharing, up to 20 MB for 10 minutes.</p>
                             <button className="primary-btn" onClick={createRoom} disabled={!selectedFile || roomActive || roomBusy}>
-                                {roomBusy ? "Creating room…" : roomActive ? "Room created" : "Create room"} <Icon name="arrow" size={18} />
+                                {roomBusy ? "Preparing…" : roomActive ? "Room created" : "Back up & create room"} <Icon name="arrow" size={18} />
                             </button>
                             {pin && (
                                 <div className="pin-card">
@@ -581,6 +630,13 @@ function FileSharing() {
                     </section>
                 )}
 
+                {mode === "direct" && backupPin && (
+                    <section className="backup-card" aria-live="polite">
+                        <div><strong>Cloud backup available</strong><p>Use this copy if the direct transfer stops. PIN {backupPin}</p></div>
+                        {backupUrl ? <a className="view-image" href={backupUrl} target="_blank" rel="noopener noreferrer">Open backup <Icon name="arrow" size={16} /></a>
+                            : <button className="hero-action" onClick={openBackup}>Get backup <Icon name="arrow" size={16} /></button>}
+                    </section>
+                )}
                 <section className="transfer-status" aria-live="polite">
                     <div className="status-left"><span className="status-dot" /><span>{mode === "direct" ? status : cloudStatus || "Cloud storage ready"}</span></div>
                     {mode === "direct" && (sendProgress > 0 || receiveProgress > 0) && (

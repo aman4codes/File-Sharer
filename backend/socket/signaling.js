@@ -1,4 +1,5 @@
 import { randomInt } from "crypto"
+import userUpload from "../models/user.upload.model.js";
 
 const sessions = new Map();
 
@@ -19,14 +20,24 @@ export const registerSignaling = (io) => {
         console.log("Socket connected", socket.id);
 
         // 1. Sender creates a room
-        socket.on("create-room", (callback) => {
+        socket.on("create-room", async (backupPin, callback) => {
+            let backup;
+            try {
+                if (typeof backupPin === "string" && /^\d{8}$/.test(backupPin)) {
+                    backup = await userUpload.findOne({ pin: backupPin, expiresAt: { $gt: new Date() } });
+                }
+            } catch {
+                return callback({ success: false, message: "Could not check cloud backup" });
+            }
+            if (!backup) return callback({ success: false, message: "Prepare a cloud backup first" });
             const pin = generatePin();
 
             const session = {
                 pin,
                 senderId: socket.id,
                 receiverId: null,
-                expiresAt: Date.now() + 10 * 60 * 1000
+                expiresAt: Math.min(Date.now() + 10 * 60 * 1000, backup.expiresAt.getTime()),
+                backupPin
             };
 
             sessions.set(pin, session);
@@ -35,7 +46,7 @@ export const registerSignaling = (io) => {
                 sessions.delete(pin);
                 io.to(pin).emit("room-expired");
                 io.in(pin).socketsLeave(pin);
-            }, 10 * 60 * 1000);
+            }, Math.max(0, session.expiresAt - Date.now()));
             session.expiryTimer.unref();
 
             socket.data.role = "sender";
@@ -80,6 +91,7 @@ export const registerSignaling = (io) => {
 
             callback({
                 success: true,
+                backupPin: session.backupPin,
                 message: "Joined Successfully"
             });
 

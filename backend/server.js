@@ -3,6 +3,7 @@ import cors from "cors";
 import "dotenv/config";
 import connectDB from "./config/db.js"
 import imageRoutes from "./routes/image.routes.js";
+import backupRoutes from "./routes/backup.routes.js";
 import { createServer } from "http";
 import { Server } from "socket.io";
 
@@ -34,6 +35,7 @@ const io = new Server(server, {
 });
 
 app.use("/api/images", imageRoutes);
+app.use("/api/backups", backupRoutes);
 
 app.get("/health", (req, res) => {
     res.status(200).json({
