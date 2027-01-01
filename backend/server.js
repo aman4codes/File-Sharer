@@ -35,6 +35,13 @@ const io = new Server(server, {
 
 app.use("/api/images", imageRoutes);
 
+app.get("/health", (req, res) => {
+    res.status(200).json({
+        status: "ok",
+        message: "DropLink backend is running"
+    });
+});
+
 app.get("/", (req, res) => {
     res.send("Server is On");
 });
